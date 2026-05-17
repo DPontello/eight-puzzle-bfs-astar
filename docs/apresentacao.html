@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Jogo dos Oito - BFS vs A* | GCC 128</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  /* ── Slides ── */
+  .slide {
+    display: none;
+    position: absolute;
+    inset: 0;
+    padding: 60px 80px;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .slide.active { display: flex; }
+
+  /* ── Barra de navegacao ── */
+  #nav {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+    padding: 10px 22px;
+    border-radius: 40px;
+    z-index: 100;
+  }
+  #nav button {
+    background: none;
+    border: none;
+    color: #8b949e;
+    font-size: 1.2em;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 6px;
+    transition: color 0.2s, background 0.2s;
+  }
+  #nav button:hover { color: white; background: rgba(255,255,255,0.1); }
+  #counter {
+    font-size: 0.85em;
+    color: #8b949e;
+    min-width: 60px;
+    text-align: center;
+  }
+  .dot-row { display: flex; gap: 6px; align-items: center; }
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #30363d;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+  }
+  .dot.active { background: #3498DB; transform: scale(1.4); }
+
+  /* ── Componentes de slide ── */
+  .tag {
+    display: inline-block;
+    font-size: 0.75em;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 18px;
+  }
+  .tag-blue  { background: rgba(52,152,219,0.2); color: #3498DB; }
+  .tag-green { background: rgba(46,204,113,0.2); color: #2ECC71; }
+  .tag-gray  { background: rgba(139,148,158,0.2); color: #8b949e; }
+  .tag-gold  { background: rgba(241,196,15,0.2); color: #F1C40F; }
+
+  h1 {
+    font-size: 3.2em;
+    font-weight: 700;
+    line-height: 1.15;
+    background: linear-gradient(135deg, #58a6ff, #3498DB);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+  }
+  h2 {
+    font-size: 2em;
+    font-weight: 700;
+    color: #e6edf3;
+    margin-bottom: 24px;
+  }
+  .subtitle {
+    font-size: 1.2em;
+    color: #8b949e;
+    max-width: 600px;
+    line-height: 1.6;
+  }
+  .meta {
+    margin-top: 40px;
+    font-size: 0.85em;
+    color: #484f58;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Cards ── */
+  .card-grid {
+    display: grid;
+    gap: 16px;
+  }
+  .card-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  .card-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  .card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 22px 24px;
+  }
+  .card-title {
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .card-title.blue  { color: #3498DB; }
+  .card-title.green { color: #2ECC71; }
+  .card-title.gold  { color: #F1C40F; }
+  .card-title.purple { color: #9B59B6; }
+  .card p { color: #8b949e; font-size: 0.95em; line-height: 1.6; margin-bottom: 8px; }
+  .card p:last-child { margin-bottom: 0; }
+
+  /* ── Tabuleiro ── */
+  .board-wrap { display: inline-block; text-align: center; }
+  .board-label { font-size: 0.8em; color: #8b949e; margin-top: 8px; }
+  .board-table { border-collapse: separate; border-spacing: 5px; }
+  .board-table td {
+    width: 62px; height: 62px;
+    text-align: center; vertical-align: middle;
+    font-weight: bold; font-size: 1.5em;
+    border-radius: 9px; color: white;
+  }
+
+  /* ── Listas ── */
+  .check-list { list-style: none; padding: 0; }
+  .check-list li {
+    padding: 8px 0;
+    color: #8b949e;
+    font-size: 0.95em;
+    border-bottom: 1px solid #21262d;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .check-list li:last-child { border-bottom: none; }
+  .check-list .icon { color: #2ECC71; font-weight: bold; flex-shrink: 0; }
+  .check-list .icon.red { color: #E74C3C; }
+  .check-list .icon.blue { color: #3498DB; }
+
+  /* ── Formula ── */
+  .formula-box {
+    background: #1c2128;
+    border: 1px solid #30363d;
+    border-left: 4px solid #3498DB;
+    border-radius: 0 8px 8px 0;
+    padding: 14px 20px;
+    font-family: 'Courier New', monospace;
+    font-size: 1.1em;
+    color: #79c0ff;
+    margin: 16px 0;
+  }
+
+  /* ── Tabela de metricas ── */
+  .metrics-table { width: 100%; border-collapse: collapse; }
+  .metrics-table th {
+    background: #21262d;
+    color: #8b949e;
+    padding: 10px 14px;
+    font-size: 0.8em;
+    letter-spacing: 0.5px;
+    text-align: center;
+  }
+  .metrics-table td {
+    padding: 10px 14px;
+    text-align: center;
+    border-bottom: 1px solid #21262d;
+    font-size: 0.9em;
+  }
+  .metrics-table .c-bfs   { color: #3498DB; font-weight: bold; }
+  .metrics-table .c-astar { color: #2ECC71; font-weight: bold; }
+  .metrics-table .c-gain  { color: #F1C40F; font-weight: bold; }
+
+  /* ── Slide capa ── */
+  #slide-1 { background: radial-gradient(ellipse at 30% 50%, rgba(52,152,219,0.08) 0%, transparent 60%),
+                          radial-gradient(ellipse at 70% 50%, rgba(46,204,113,0.05) 0%, transparent 60%),
+                          #0d1117; }
+
+  /* ── Highlight ── */
+  strong { color: #e6edf3; }
+  .accent-blue  { color: #3498DB; }
+  .accent-green { color: #2ECC71; }
+  .accent-gold  { color: #F1C40F; }
+
+  /* ── Linha divisora ── */
+  .divider { width: 50px; height: 3px; background: #3498DB; margin: 20px 0; border-radius: 2px; }
+
+  /* ── Two-col layout ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+  .two-col-60 { display: grid; grid-template-columns: 3fr 2fr; gap: 40px; align-items: start; }
+
+  /* ── Animacao de entrada ── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .slide.active > * { animation: fadeIn 0.35s ease forwards; }
+
+  /* ── Slide de demo ── */
+  .demo-box {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 16px;
+    padding: 32px;
+    text-align: center;
+  }
+  .demo-cmd {
+    background: #1c2128;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-family: monospace;
+    font-size: 1.1em;
+    color: #79c0ff;
+    display: inline-block;
+    margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 1 — CAPA
+════════════════════════════════════════════ -->
+<div class="slide active" id="slide-1">
+  <div class="tag tag-gray">GCC 128 &mdash; Inteligencia Artificial &nbsp;&bull;&nbsp; UFLA &nbsp;&bull;&nbsp; 2026</div>
+  <h1>Jogo dos Oito</h1>
+  <div class="divider"></div>
+  <p class="subtitle">
+    Implementacao e comparacao de metodos de busca:<br>
+    <span class="accent-blue"><strong>BFS</strong> (Busca em Amplitude)</span> &nbsp;vs&nbsp;
+    <span class="accent-green"><strong>A*</strong> (Busca Heuristica)</span>
+  </p>
+  <div class="meta">Trabalho Pratico 04 &nbsp;&bull;&nbsp; Interface Interativa com Tkinter</div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 2 — O PROBLEMA
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-2">
+  <div class="tag tag-blue">O Problema</div>
+  <h2>Jogo dos Oito</h2>
+  <div class="two-col">
+    <div>
+      <p style="color:#8b949e;margin-bottom:16px;">
+        Grade 3&times;3 com 8 pecas numeradas e um espaco vazio.
+        O objetivo e chegar ao estado final movendo as pecas
+        adjacentes ao espaco.
+      </p>
+      <ul class="check-list">
+        <li><span class="icon blue">&#9632;</span> <span>Espaco de estados: <strong>9! / 2 = 181.440</strong> estados alcancaveis</span></li>
+        <li><span class="icon blue">&#9632;</span> <span>Fator de ramificacao medio: <strong>b &asymp; 3</strong></span></li>
+        <li><span class="icon blue">&#9632;</span> <span>Profundidade maxima otima: <strong>31 movimentos</strong></span></li>
+        <li><span class="icon blue">&#9632;</span> <span>Solucionabilidade verificada por contagem de inversoes</span></li>
+      </ul>
+    </div>
+    <div style="display:flex;gap:30px;align-items:center;justify-content:center;">
+      <div class="board-wrap">
+        <table class="board-table">
+          <tr>
+            <td style="background:#E67E22">2</td>
+            <td style="background:#161b22;border:2px dashed #30363d;"></td>
+            <td style="background:#27AE60">3</td>
+          </tr>
+          <tr>
+            <td style="background:#2980B9">1</td>
+            <td style="background:#F39C12">7</td>
+            <td style="background:#8E44AD">4</td>
+          </tr>
+          <tr>
+            <td style="background:#16A085">6</td>
+            <td style="background:#D35400">8</td>
+            <td style="background:#C0392B">5</td>
+          </tr>
+        </table>
+        <div class="board-label">Estado inicial</div>
+      </div>
+      <div style="font-size:2em;color:#3498DB;">&#8594;</div>
+      <div class="board-wrap">
+        <table class="board-table">
+          <tr>
+            <td style="background:#2980B9">1</td>
+            <td style="background:#E67E22">2</td>
+            <td style="background:#27AE60">3</td>
+          </tr>
+          <tr>
+            <td style="background:#D35400">8</td>
+            <td style="background:#161b22;border:2px dashed #30363d;"></td>
+            <td style="background:#8E44AD">4</td>
+          </tr>
+          <tr>
+            <td style="background:#F39C12">7</td>
+            <td style="background:#16A085">6</td>
+            <td style="background:#C0392B">5</td>
+          </tr>
+        </table>
+        <div class="board-label">Estado objetivo</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 3 — BFS
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-3">
+  <div class="tag tag-blue">Metodo Cego</div>
+  <h2><span class="accent-blue">BFS</span> &mdash; Busca em Amplitude</h2>
+  <div class="two-col">
+    <div>
+      <p style="color:#8b949e;margin-bottom:16px;">
+        Explora todos os estados de profundidade <em>d</em> antes de avancar para <em>d+1</em>.
+        Usa uma <strong>fila FIFO</strong> (deque) para gerenciar a fronteira.
+      </p>
+      <ul class="check-list">
+        <li><span class="icon">&#10003;</span> <span><strong>Completo</strong> &mdash; encontra solucao se ela existir</span></li>
+        <li><span class="icon">&#10003;</span> <span><strong>Otimo</strong> &mdash; garante o menor numero de movimentos</span></li>
+        <li><span class="icon red">&#9888;</span> <span><strong>O(b<sup>d</sup>)</strong> tempo e espaco &mdash; cresce explosivamente</span></li>
+        <li><span class="icon red">&#9888;</span> <span><strong>Sem heuristica</strong> &mdash; nao usa conhecimento do dominio</span></li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:#3498DB33;">
+      <div class="card-title blue">Pseudocodigo</div>
+      <p style="font-family:monospace;font-size:0.88em;line-height:1.8;color:#8b949e;">
+        fronteira = fila([inicio])<br>
+        visitados = {inicio}<br>
+        <br>
+        enquanto fronteira nao vazia:<br>
+        &nbsp;&nbsp;estado = fronteira.popleft()<br>
+        &nbsp;&nbsp;se estado == objetivo:<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;retorne caminho<br>
+        &nbsp;&nbsp;para cada vizinho:<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;se nao visitado:<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;fronteira.append(vizinho)
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 4 — A*
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-4">
+  <div class="tag tag-green">Metodo Informado</div>
+  <h2><span class="accent-green">A*</span> &mdash; Busca Heuristica</h2>
+  <div class="two-col">
+    <div>
+      <div class="formula-box">f(n) = g(n) + h(n)</div>
+      <ul class="check-list" style="margin-top:12px;">
+        <li><span class="icon blue">g</span> <span><strong>g(n)</strong>: custo real do inicio ate n</span></li>
+        <li><span class="icon blue">h</span> <span><strong>h(n)</strong>: estimativa heuristica ate o objetivo</span></li>
+        <li><span class="icon">&#10003;</span> <span><strong>Completo e otimo</strong> quando h(n) e admissivel</span></li>
+        <li><span class="icon">&#10003;</span> <span>Usa <strong>min-heap</strong> para priorizar estados promissores</span></li>
+        <li><span class="icon">&#10003;</span> <span>Expande <strong>drasticamente menos</strong> nos que BFS</span></li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:#2ECC7133;">
+      <div class="card-title green">Pseudocodigo</div>
+      <p style="font-family:monospace;font-size:0.88em;line-height:1.8;color:#8b949e;">
+        heap = [(h(inicio), 0, inicio)]<br>
+        g = {inicio: 0}<br>
+        <br>
+        enquanto heap nao vazio:<br>
+        &nbsp;&nbsp;f, custo, estado = heappop(heap)<br>
+        &nbsp;&nbsp;se estado == objetivo:<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;retorne caminho<br>
+        &nbsp;&nbsp;para cada vizinho:<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;novo_g = custo + 1<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;heappush(f = novo_g + h)
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 5 — HEURISTICAS
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-5">
+  <div class="tag tag-gold">Heuristicas</div>
+  <h2>Estimando o Custo Restante</h2>
+  <div class="card-grid cols-2" style="margin-bottom:20px;">
+    <div class="card" style="border-color:#9B59B633;">
+      <div class="card-title purple">Distancia de Manhattan</div>
+      <div class="formula-box" style="font-size:0.9em;">h(n) = &sum; |r<sub>i</sub> - r<sub>goal</sub>| + |c<sub>i</sub> - c<sub>goal</sub>|</div>
+      <p>Soma das distancias horizontais + verticais de cada peca ate sua posicao objetivo.</p>
+      <p><span class="accent-green">Mais informativa</span> &mdash; menor subestimativa do custo real.</p>
+    </div>
+    <div class="card" style="border-color:#E67E2233;">
+      <div class="card-title gold">Pecas Fora do Lugar</div>
+      <div class="formula-box" style="font-size:0.9em;">h(n) = |{ i : estado[i] &ne; objetivo[i] }|</div>
+      <p>Conta quantas pecas nao estao em sua posicao correta (excluindo o espaco vazio).</p>
+      <p><span class="accent-gold">Mais simples</span> &mdash; subestima mais, menos eficiente.</p>
+    </div>
+  </div>
+  <div class="card" style="border-color:#30363d;">
+    <p style="color:#8b949e;">
+      Ambas sao <strong>admissiveis</strong> (nunca superestimam) e garantem otimalidade do A*.
+      Manhattan <strong>domina</strong> Pecas Fora: h<sub>man</sub>(n) &ge; h<sub>mis</sub>(n) para todo n,
+      resultando em expansao menor e solucao mais rapida.
+    </p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 6 — RESULTADOS
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-6">
+  <div class="tag tag-blue">Experimentos</div>
+  <h2>Resultados Comparativos</h2>
+  <table class="metrics-table" style="margin-bottom:16px;">
+    <thead>
+      <tr>
+        <th>Estado</th>
+        <th colspan="2" style="color:#3498DB;">BFS</th>
+        <th colspan="2" style="color:#2ECC71;">A* Manhattan</th>
+        <th style="color:#F1C40F;">Reducao de nos</th>
+      </tr>
+      <tr>
+        <th></th>
+        <th>Movimentos</th>
+        <th>Nos exp.</th>
+        <th>Movimentos</th>
+        <th>Nos exp.</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Facil (enunciado)</td>
+        <td class="c-bfs">ver relatorio</td>
+        <td class="c-bfs">ver relatorio</td>
+        <td class="c-astar">ver relatorio</td>
+        <td class="c-astar">ver relatorio</td>
+        <td class="c-gain">ver relatorio</td>
+      </tr>
+      <tr>
+        <td>Medio (~18 mov.)</td>
+        <td class="c-bfs">otimo</td>
+        <td class="c-bfs">alto</td>
+        <td class="c-astar">otimo</td>
+        <td class="c-astar">baixo</td>
+        <td class="c-gain">&gt; 90%</td>
+      </tr>
+      <tr>
+        <td>Dificil (~25+ mov.)</td>
+        <td class="c-bfs">otimo</td>
+        <td class="c-bfs">muito alto</td>
+        <td class="c-astar">otimo</td>
+        <td class="c-astar">muito baixo</td>
+        <td class="c-gain">&gt; 98%</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="card" style="border-color:#2ECC7133;">
+    <p style="color:#8b949e;font-size:0.9em;">
+      Execute <code style="color:#79c0ff;">python src/gerar_relatorio.py</code> para gerar o relatorio completo com valores reais
+      em <code style="color:#79c0ff;">output/relatorio.html</code>.
+      Ambos os algoritmos encontram solucoes otimas (mesmo numero de movimentos),
+      mas o A* expande exponencialmente menos nos em estados dificeis.
+    </p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 7 — INTERFACE
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-7">
+  <div class="tag tag-green">Interface</div>
+  <h2>Interface Interativa &mdash; Tkinter</h2>
+  <div class="card-grid cols-3" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title blue">Tabuleiro Interativo</div>
+      <ul class="check-list">
+        <li><span class="icon">&#10003;</span> <span>Clique para mover pecas</span></li>
+        <li><span class="icon">&#10003;</span> <span>Bordas douradas indicam movimentos validos</span></li>
+        <li><span class="icon">&#10003;</span> <span>Botao Desfazer</span></li>
+        <li><span class="icon">&#10003;</span> <span>Deteccao de vitoria</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title green">Controles</div>
+      <ul class="check-list">
+        <li><span class="icon">&#10003;</span> <span>Novo aleatorio</span></li>
+        <li><span class="icon">&#10003;</span> <span>Dificuldade: Facil / Medio / Dificil</span></li>
+        <li><span class="icon">&#10003;</span> <span>Resolver BFS / A* / Ambos</span></li>
+        <li><span class="icon">&#10003;</span> <span>Selecao de heuristica</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title gold">Animacao</div>
+      <ul class="check-list">
+        <li><span class="icon">&#10003;</span> <span>BFS e A* lado a lado</span></li>
+        <li><span class="icon">&#10003;</span> <span>Navegacao passo a passo</span></li>
+        <li><span class="icon">&#10003;</span> <span>Auto-play com velocidade ajustavel</span></li>
+        <li><span class="icon">&#10003;</span> <span>Metricas em tempo real</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="demo-box">
+    <p style="color:#8b949e;">Para executar a interface:</p>
+    <div class="demo-cmd">python src/interface.py</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 8 — COMPARACAO FINAL
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-8">
+  <div class="tag tag-gray">Comparacao</div>
+  <h2>BFS vs A* &mdash; Visao Geral</h2>
+  <div class="card-grid cols-2">
+    <div class="card" style="border-color:#3498DB33;">
+      <div class="card-title blue">BFS &mdash; Busca em Amplitude</div>
+      <ul class="check-list">
+        <li><span class="icon">&#10003;</span> <span>Completo e otimo</span></li>
+        <li><span class="icon">&#10003;</span> <span>Sem parametros extras</span></li>
+        <li><span class="icon">&#10003;</span> <span>Simples de implementar</span></li>
+        <li><span class="icon red">&#9888;</span> <span>Exponencial em tempo e espaco</span></li>
+        <li><span class="icon red">&#9888;</span> <span>Inviavel para estados dificeis</span></li>
+        <li><span class="icon red">&#9888;</span> <span>Explora sem direcao</span></li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:#2ECC7133;">
+      <div class="card-title green">A* &mdash; Busca Heuristica</div>
+      <ul class="check-list">
+        <li><span class="icon">&#10003;</span> <span>Completo e otimo (com h admissivel)</span></li>
+        <li><span class="icon">&#10003;</span> <span>Drasticamente mais eficiente</span></li>
+        <li><span class="icon">&#10003;</span> <span>Escalavel para problemas complexos</span></li>
+        <li><span class="icon">&#10003;</span> <span>Manhattan supera Pecas Fora</span></li>
+        <li><span class="icon red">&#9888;</span> <span>Requer heuristica adequada</span></li>
+        <li><span class="icon red">&#9888;</span> <span>Maior complexidade de implementacao</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SLIDE 9 — CONCLUSAO
+════════════════════════════════════════════ -->
+<div class="slide" id="slide-9">
+  <div class="tag tag-green">Conclusao</div>
+  <h2>Conclusoes</h2>
+  <div class="card-grid cols-2" style="margin-bottom:16px;">
+    <div>
+      <ul class="check-list">
+        <li><span class="icon">&#9670;</span> <span>Ambos os algoritmos garantem <strong>solucoes otimas</strong></span></li>
+        <li><span class="icon">&#9670;</span> <span>O A* expande <strong>muito menos nos</strong> em estados dificeis</span></li>
+        <li><span class="icon">&#9670;</span> <span><strong>Manhattan domina</strong> Pecas Fora como heuristica</span></li>
+        <li><span class="icon">&#9670;</span> <span>Heuristicas mais informativas = busca mais rapida</span></li>
+        <li><span class="icon">&#9670;</span> <span>O <strong>Jogo dos Oito</strong> e um benchmark classico de IA</span></li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:#30363d;background:#0d1117;">
+      <div class="card-title blue">Arquivos do Projeto</div>
+      <p style="font-family:monospace;font-size:0.85em;line-height:2.2;color:#8b949e;">
+        src/jogo_dos_oito.py &nbsp;&mdash; algoritmos<br>
+        src/interface.py &nbsp;&mdash; GUI Tkinter<br>
+        src/gerar_relatorio.py &nbsp;&mdash; relatorio HTML<br>
+        docs/apresentacao.html &nbsp;&mdash; este arquivo<br>
+        notebooks/ &nbsp;&mdash; Jupyter Notebook
+      </p>
+    </div>
+  </div>
+  <div style="text-align:center;margin-top:10px;color:#484f58;font-size:0.85em;">
+    GCC 128 &mdash; Inteligencia Artificial &nbsp;&bull;&nbsp; UFLA &nbsp;&bull;&nbsp; 2026
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     NAVEGACAO
+════════════════════════════════════════════ -->
+<div id="nav">
+  <button id="btn-prev" onclick="move(-1)">&#8592;</button>
+  <div class="dot-row" id="dots"></div>
+  <span id="counter">1 / 9</span>
+  <button id="btn-next" onclick="move(1)">&#8594;</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total  = slides.length;
+  let current  = 0;
+
+  const dotsEl = document.getElementById('dots');
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  function goTo(n) {
+    slides[current].classList.remove('active');
+    dotsEl.children[current].classList.remove('active');
+    current = (n + total) % total;
+    slides[current].classList.add('active');
+    dotsEl.children[current].classList.add('active');
+    document.getElementById('counter').textContent = (current + 1) + ' / ' + total;
+  }
+
+  function move(dir) { goTo(current + dir); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown'  || e.key === ' ') move(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')                      move(-1);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyc
+*.pyd
+.Python
+
+# Ambientes virtuais
+env/
+venv/
+.venv/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Saidas geradas
+output/
+
+# Arquivos comprimidos
+*.zip
+*.tar.gz
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
